@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}My Documents - Land Record Digitization{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="mb-0">{% if user.is_verifier %}All Uploaded Documents{% else %}My Documents{% endif %}</h3>
+        <p class="text-muted small mb-0">Search, preview, process OCR, and manage your land-record documents.</p>
+    </div>
+    <a href="{% url 'documents:upload' %}" class="btn btn-primary">+ Upload Document</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search ID, title, owner, khasra...">
+    </div>
+    <div class="col-md-2">
+        <select name="category" class="form-select">
+            <option value="">All Categories</option>
+            {% for val, label in category_choices %}
+            <option value="{{ val }}" {% if category_filter == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="status" class="form-select">
+            <option value="">All Statuses</option>
+            {% for val, label in status_choices %}
+            <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input type="date" name="upload_date" value="{{ date_filter }}" class="form-control" title="Filter by upload date">
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-outline-primary flex-grow-1">Filter</button>
+        <a href="{% url 'documents:list' %}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+</form>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Document ID</th>
+                    <th>Document Name</th>
+                    <th>Category</th>
+                    {% if user.is_verifier %}<th>Uploaded By</th>{% endif %}
+                    <th>Upload Date</th>
+                    <th>Processing Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doc in documents %}
+                <tr>
+                    <td class="fw-semibold">{{ doc.document_code }}</td>
+                    <td>
+                        <div>{{ doc.display_name|truncatechars:35 }}</div>
+                        <div class="small text-muted">{{ doc.file_type }} &middot; {{ doc.file_size|filesizeformat }}</div>
+                    </td>
+                    <td>{{ doc.get_category_display }}</td>
+                    {% if user.is_verifier %}
+                    <td class="small">{{ doc.uploaded_by.username }}<br><span class="text-muted">{{ doc.uploaded_by.email }}</span></td>
+                    {% endif %}
+                    <td class="small text-muted">{{ doc.upload_date|date:"Y-m-d H:i" }}</td>
+                    <td>
+                        {% if doc.status == 'VERIFIED' %}
+                            <span class="badge bg-success">{{ doc.get_status_display }}</span>
+                        {% elif doc.status == 'REJECTED' or doc.status == 'OCR_FAILED' %}
+                            <span class="badge bg-danger">{{ doc.get_status_display }}</span>
+                        {% elif doc.status == 'PENDING_REVIEW' or doc.status == 'NEEDS_REVIEW' %}
+                            <span class="badge bg-warning text-dark">{{ doc.get_status_display }}</span>
+                        {% else %}
+                            <span class="badge bg-info text-dark">{{ doc.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'documents:detail' doc.document_code %}" class="btn btn-sm btn-outline-primary">View</a>
+                        <a href="{% url 'documents:file' doc.document_code %}" target="_blank" class="btn btn-sm btn-outline-secondary">Preview</a>
+                        {% if doc.status != 'VERIFIED' %}
+                        <form method="post" action="{% url 'documents:retry_ocr' doc.document_code %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-info">Process OCR</button>
+                        </form>
+                        {% endif %}
+                        {% if user.is_verifier or doc.status != 'VERIFIED' %}
+                        <a href="{% url 'documents:delete' doc.document_code %}" class="btn btn-sm btn-outline-danger">Delete</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No matching documents found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+        <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ search_query|urlencode }}&category={{ category_filter|urlencode }}&status={{ status_filter|urlencode }}&upload_date={{ date_filter|urlencode }}">Previous</a></li>
+            {% endif %}
+            {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ search_query|urlencode }}&category={{ category_filter|urlencode }}&status={{ status_filter|urlencode }}&upload_date={{ date_filter|urlencode }}">Next</a></li>
+            {% endif %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

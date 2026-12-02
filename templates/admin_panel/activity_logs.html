@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Activity Logs - Admin Panel{% endblock %}
+
+{% block content %}
+<h3 class="mb-3">Activity Logs</h3>
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Entity</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="small text-muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+                    <td>{{ log.actor.username|default:"System" }}</td>
+                    <td><span class="badge bg-dark">{{ log.action }}</span></td>
+                    <td>{{ log.entity_type }} ({{ log.entity_id }})</td>
+                    <td class="small">{{ log.details }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No activity recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

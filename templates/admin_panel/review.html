@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% block title %}Review {{ document.document_code }} - Admin Panel{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="mb-0">Admin Review: {{ document.document_code }}</h3>
+        <span class="text-muted small">Uploaded by {{ document.uploaded_by.username }} on {{ document.upload_date|date:"Y-m-d H:i" }}</span>
+    </div>
+    <div class="d-flex gap-2">
+        <span class="badge bg-info text-dark fs-6 align-self-center">{{ document.get_status_display }}</span>
+        <a href="{% url 'verification:queue' %}" class="btn btn-outline-secondary btn-sm">Back to Queue</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-header bg-white"><h6 class="mb-0">Original Document</h6></div>
+            <div class="card-body">
+                <div class="doc-preview-box">
+                    {% if document.is_image %}
+                        <img src="{% url 'documents:file' document.document_code %}" alt="{{ document.document_code }}">
+                    {% else %}
+                        <a href="{% url 'documents:file' document.document_code %}" target="_blank" class="btn btn-outline-primary btn-sm">Open PDF</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white"><h6 class="mb-0">Raw OCR Text</h6></div>
+            <div class="card-body">
+                <div class="raw-ocr-box">{{ record.raw_ocr_text|default:"No OCR text available." }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <form method="post">
+            {% csrf_token %}
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white"><h6 class="mb-0">Correct Extracted Fields</h6></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        {% for field in record_form %}
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="mt-3">
+                        <button type="submit" name="action" value="save_fields" class="btn btn-outline-primary">Save Corrections &amp; Re-Validate</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white"><h6 class="mb-0">Validation Results</h6></div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light">
+                            <tr><th>Field</th><th>Status</th><th>Message</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for res in validation_results %}
+                            <tr>
+                                <td class="fw-semibold">{{ res.field_name|title }}</td>
+                                <td>
+                                    {% if res.result_status == 'VALID' %}
+                                        <span class="badge bg-success">Valid</span>
+                                    {% elif res.result_status == 'MISSING' %}
+                                        <span class="badge bg-warning text-dark">Missing</span>
+                                    {% elif res.result_status == 'POSSIBLE_DUPLICATE' %}
+                                        <span class="badge bg-info text-dark">Possible Duplicate</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">{{ res.get_result_status_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small">{{ res.message }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center text-muted py-3">No validation results.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white"><h6 class="mb-0">Verification Decision</h6></div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Decision</label>
+                        {{ decision_form.decision }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Review Comments</label>
+                        {{ decision_form.comments }}
+                    </div>
+                    <button type="submit" name="action" value="submit_decision" class="btn btn-success">Submit Verification Decision</button>
+                </div>
+            </div>
+        </form>
+
+        {% if verifications %}
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white"><h6 class="mb-0">Past Verification Decisions</h6></div>
+            <ul class="list-group list-group-flush">
+                {% for v in verifications %}
+                <li class="list-group-item">
+                    <strong>{{ v.get_decision_display }}</strong> &middot;
+                    <span class="small text-muted">{{ v.reviewed_at|date:"Y-m-d H:i" }} by {{ v.reviewed_by.username|default:"System" }}</span>
+                    {% if v.comments %}<div class="small text-muted mt-1">{{ v.comments }}</div>{% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Profile - Land Record Digitization{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h4 class="card-title mb-3">User Profile</h4>
+                <table class="table table-bordered mb-0">
+                    <tr><th style="width: 35%;">Username</th><td>{{ user.username }}</td></tr>
+                    <tr><th>Email</th><td>{{ user.email|default:"-" }}</td></tr>
+                    <tr><th>Full Name</th><td>{{ user.get_full_name|default:"-" }}</td></tr>
+                    <tr><th>Role</th><td><span class="badge bg-primary">{{ user.get_role_display }}</span></td></tr>
+                    <tr><th>Date Joined</th><td>{{ user.date_joined|date:"Y-m-d H:i" }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

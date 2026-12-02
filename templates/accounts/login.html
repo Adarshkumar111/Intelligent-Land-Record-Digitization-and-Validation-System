@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Login - Land Record Digitization{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-3">
+    <div class="col-md-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h4 class="card-title mb-1">Sign In</h4>
+                <p class="text-muted small mb-4">Sign in with your username or email address.</p>
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger py-2 small">{{ form.non_field_errors|striptags }}</div>
+                    {% endif %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ form.identifier.id_for_label }}">{{ form.identifier.label }}</label>
+                        {{ form.identifier }}
+                        {% if form.identifier.errors %}
+                            <div class="text-danger small mt-1">{{ form.identifier.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+                        {{ form.password }}
+                        {% if form.password.errors %}
+                            <div class="text-danger small mt-1">{{ form.password.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="form-check mb-3">
+                        {{ form.remember_me }}
+                        <label class="form-check-label small" for="{{ form.remember_me.id_for_label }}">
+                            {{ form.remember_me.label }}
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Login</button>
+                </form>
+                <p class="text-center text-muted small mt-3 mb-0">
+                    New user? <a href="{% url 'accounts:register' %}">Create an account</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
