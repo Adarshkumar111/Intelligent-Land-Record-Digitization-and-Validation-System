@@ -1,7 +1,8 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from documents.models import LandDocument
 from reports.services import build_csv_response, build_document_pdf_response
@@ -67,4 +68,30 @@ def document_pdf_view(request, document_code):
     )
     if not request.user.is_verifier and document.uploaded_by_id != request.user.id:
         raise PermissionDenied('You do not have permission to download this report.')
+
+    record = getattr(document, 'extracted_record', None)
+    if not record or not (
+        (record.raw_ocr_text or '').strip()
+        or any(
+            str(getattr(record, field_name) or '').strip()
+            for field_name in (
+                'owner_name',
+                'khasra_number',
+                'khata_number',
+                'village',
+                'district',
+                'state',
+                'area',
+                'area_unit',
+                'record_date',
+                'mobile_number',
+            )
+        )
+    ):
+        messages.warning(
+            request,
+            'This document has not been processed yet. Run OCR before generating a report.',
+        )
+        return redirect('documents:detail', document_code=document.document_code)
+
     return build_document_pdf_response(document)

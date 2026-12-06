@@ -64,7 +64,16 @@ class DashboardScopingAndStatsTest(TestCase):
         self.assertEqual(stats['pending'], 1)
         self.assertEqual(stats['verified'], 1)
         self.assertEqual(stats['rejected'], 0)
+        chart_counts = dict(zip(
+            resp.context['status_chart']['labels'],
+            resp.context['status_chart']['data'],
+        ))
+        self.assertEqual(chart_counts['Verified'], 1)
+        self.assertEqual(chart_counts['Pending Review'], 1)
+        self.assertEqual(sum(resp.context['uploads_chart']['data']), 2)
         self.assertContains(resp, self.doc_a1.document_code)
+        self.assertContains(resp, 'Upload Document')
+        self.assertNotContains(resp, 'Admin Dashboard')
         self.assertNotContains(resp, self.doc_b1.document_code)
 
     def test_admin_dashboard_shows_system_wide_stats(self):
@@ -79,6 +88,11 @@ class DashboardScopingAndStatsTest(TestCase):
         self.assertEqual(stats['verified'], 1)
         self.assertEqual(stats['rejected'], 1)
         self.assertEqual(stats['validation_error_records'], 1)
+        self.assertEqual(sum(resp.context['status_chart']['data']), 3)
+        self.assertEqual(sum(resp.context['category_chart']['data']), 3)
+        self.assertEqual(sum(resp.context['uploads_chart']['data']), 3)
+        self.assertContains(resp, 'Admin Dashboard')
+        self.assertContains(resp, 'User Management')
 
     def test_normal_user_cannot_open_admin_dashboard(self):
         self.client.force_login(self.user_a)

@@ -6,6 +6,10 @@ from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
 from documents.models import ExtractedRecord, LandDocument
+from ocr_engine.services import (
+    get_fields_requiring_manual_review,
+    get_ocr_language_choices,
+)
 
 FORBIDDEN_EXECUTABLE_EXTENSIONS = {
     '.exe', '.bat', '.cmd', '.sh', '.ps1', '.msi', '.dll', '.com',
@@ -43,6 +47,10 @@ class LandDocumentUploadForm(forms.ModelForm):
                 }
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['ocr_language'].choices = get_ocr_language_choices()
 
     def clean_ocr_language(self):
         return self.cleaned_data.get('ocr_language') or LandDocument.OcrLanguage.ENG
@@ -95,6 +103,22 @@ class LandDocumentUploadForm(forms.ModelForm):
 
 class ExtractedRecordForm(forms.ModelForm):
     """Form for reviewing and editing structured land-record fields."""
+
+    def __init__(self, *args, editor=None, **kwargs):
+        self.editor = editor
+        super().__init__(*args, **kwargs)
+
+    def save(self, commit=True):
+        record = super().save(commit=False)
+        if self.editor is not None:
+            record.last_edited_by = self.editor
+        record.fields_requiring_review = get_fields_requiring_manual_review(
+            {field_name: getattr(record, field_name) for field_name in self.Meta.fields}
+        )
+        if commit:
+            record.save()
+            self.save_m2m()
+        return record
 
     class Meta:
         model = ExtractedRecord

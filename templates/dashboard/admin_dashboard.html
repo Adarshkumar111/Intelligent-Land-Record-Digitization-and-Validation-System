@@ -1,215 +1,186 @@
 {% extends 'base.html' %}
-{% block title %}Admin Dashboard - Land Record Digitization{% endblock %}
+{% block title %}Admin Dashboard - Land Record Portal{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<section class="dashboard-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h3 class="mb-1">Admin Dashboard</h3>
-        <p class="text-muted mb-0">System-wide statistics, verification queue, user management, and audit activity.</p>
+        <div class="hero-eyebrow">Administration / Overview</div>
+        <h1>System dashboard</h1>
+        <p>Monitor document processing, validation outcomes, users, and internal review activity.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a href="{% url 'verification:queue' %}" class="btn btn-warning">Verification Queue</a>
-        <a href="{% url 'dashboard:users' %}" class="btn btn-outline-primary">User Management</a>
-        <a href="{% url 'reports:index' %}" class="btn btn-outline-success">Reports &amp; Exports</a>
+    <div class="hero-actions d-flex flex-wrap gap-2">
+        <a href="{% url 'verification:queue' %}" class="btn btn-light px-3">Open review queue</a>
+        <a href="{% url 'reports:index' %}" class="btn btn-outline-light px-3">Reports &amp; exports</a>
     </div>
-</div>
+</section>
 
-<!-- 7 Required System-Wide Stat Cards -->
 <div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
-    <div class="col">
-        <div class="card card-stat p-3 h-100">
-            <div class="text-muted small">Total Registered Users</div>
-            <div class="fs-2 fw-bold text-dark mt-1">{{ stats.total_users }}</div>
+    <div class="col"><div class="card card-stat h-100" style="--stat-tint:rgba(39,112,182,.10)"><div class="stat-label">Registered users</div><div class="stat-value">{{ stats.total_users }}</div><div class="stat-note">All accounts</div></div></div>
+    <div class="col"><div class="card card-stat h-100" style="--stat-tint:rgba(80,120,190,.12)"><div class="stat-label">Documents</div><div class="stat-value">{{ stats.total_documents }}</div><div class="stat-note">All categories</div></div></div>
+    <div class="col"><div class="card card-stat h-100" style="--stat-tint:rgba(30,148,160,.12)"><div class="stat-label">OCR processed</div><div class="stat-value">{{ stats.ocr_processed }}</div><div class="stat-note">Text extraction complete</div></div></div>
+    <div class="col"><div class="card card-stat h-100" style="--stat-tint:rgba(230,164,50,.14)"><div class="stat-label">Needs review</div><div class="stat-value">{{ stats.pending_verification }}</div><div class="stat-note">In review workflow</div></div></div>
+    <div class="col"><div class="card card-stat h-100" style="--stat-tint:rgba(38,155,105,.12)"><div class="stat-label">Verified</div><div class="stat-value">{{ stats.verified }}</div><div class="stat-note">Internal review only</div></div></div>
+    <div class="col"><div class="card card-stat h-100" style="--stat-tint:rgba(211,77,87,.11)"><div class="stat-label">Rejected</div><div class="stat-value">{{ stats.rejected }}</div><div class="stat-note">Decision recorded</div></div></div>
+    <div class="col"><div class="card card-stat h-100" style="--stat-tint:rgba(114,126,145,.13)"><div class="stat-label">Validation issues</div><div class="stat-value">{{ stats.validation_error_records }}</div><div class="stat-note">Records with flagged fields</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-xl-5">
+        <div class="card chart-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div><div class="section-kicker">Processing pipeline</div><h5 class="mb-0 mt-1">Document status</h5></div>
+                <span class="badge text-bg-light">All records</span>
+            </div>
+            <div class="card-body">
+                <div class="chart-frame">
+                    <canvas id="adminStatusChart" aria-label="All document processing statuses"></canvas>
+                    <div class="chart-center-label"><strong>{{ stats.total_documents }}</strong><span>documents</span></div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="col">
-        <div class="card card-stat p-3 h-100">
-            <div class="text-muted small">Total Uploaded Documents</div>
-            <div class="fs-2 fw-bold text-primary mt-1">{{ stats.total_documents }}</div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="card card-stat p-3 h-100">
-            <div class="text-muted small">OCR Processed Documents</div>
-            <div class="fs-2 fw-bold text-info mt-1">{{ stats.ocr_processed }}</div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="card card-stat p-3 h-100">
-            <div class="text-muted small">Pending Verification</div>
-            <div class="fs-2 fw-bold text-warning mt-1">{{ stats.pending_verification }}</div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="card card-stat p-3 h-100">
-            <div class="text-muted small">Verified Records</div>
-            <div class="fs-2 fw-bold text-success mt-1">{{ stats.verified }}</div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="card card-stat p-3 h-100">
-            <div class="text-muted small">Rejected Records</div>
-            <div class="fs-2 fw-bold text-danger mt-1">{{ stats.rejected }}</div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="card card-stat p-3 h-100">
-            <div class="text-muted small">Records With Validation Errors</div>
-            <div class="fs-2 fw-bold text-danger mt-1">{{ stats.validation_error_records }}</div>
+    <div class="col-xl-7">
+        <div class="card chart-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div><div class="section-kicker">System activity</div><h5 class="mb-0 mt-1">Document uploads</h5></div>
+                <span class="small text-muted">Last 7 days</span>
+            </div>
+            <div class="card-body"><div class="chart-frame"><canvas id="adminUploadsChart" aria-label="System uploads over the last seven days"></canvas></div></div>
         </div>
     </div>
 </div>
 
-<div class="row g-4">
-    <!-- Left Column: Pending Verification & Recent Uploaded Documents -->
-    <div class="col-lg-8">
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">Pending Verification Records</h5>
-                <a href="{% url 'verification:queue' %}" class="btn btn-sm btn-outline-warning">Open Full Queue</a>
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                <div><div class="section-kicker">Action required</div><h5 class="mb-0 mt-1">Pending verification</h5></div>
+                <a href="{% url 'verification:queue' %}" class="btn btn-sm btn-outline-warning">Open full queue</a>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Reference</th>
-                            <th>Uploaded By</th>
-                            <th>Category</th>
-                            <th>Status</th>
-                            <th>Uploaded</th>
-                            <th></th>
-                        </tr>
-                    </thead>
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>Reference</th><th>Uploaded by</th><th>Category</th><th>Status</th><th>Uploaded</th><th></th></tr></thead>
                     <tbody>
                         {% for doc in pending_page_obj %}
                         <tr>
-                            <td class="fw-semibold">{{ doc.document_code }}</td>
+                            <td><span class="fw-semibold text-primary">{{ doc.document_code }}</span><div class="small text-muted">{{ doc.title|default:doc.original_filename|truncatechars:30 }}</div></td>
                             <td>{{ doc.uploaded_by.username }}</td>
                             <td>{{ doc.get_category_display }}</td>
-                            <td><span class="badge bg-warning text-dark">{{ doc.get_status_display }}</span></td>
-                            <td class="small text-muted">{{ doc.upload_date|date:"Y-m-d H:i" }}</td>
-                            <td class="text-end">
-                                <a href="{% url 'verification:review' doc.document_code %}" class="btn btn-sm btn-warning">Review</a>
-                            </td>
+                            <td><span class="badge text-bg-warning">{{ doc.get_status_display }}</span></td>
+                            <td class="small text-muted text-nowrap">{{ doc.upload_date|date:"M d, Y" }}</td>
+                            <td class="text-end"><a href="{% url 'verification:review' doc.document_code %}" class="btn btn-sm btn-warning">Review</a></td>
                         </tr>
-                        {% empty %}
-                        <tr><td colspan="6" class="text-center text-muted py-3">No records pending verification.</td></tr>
-                        {% endfor %}
+                        {% empty %}<tr><td colspan="6"><div class="empty-state"><strong>Queue is clear</strong><span>There are no documents waiting in the review workflow.</span></div></td></tr>{% endfor %}
                     </tbody>
                 </table>
             </div>
             {% if pending_page_obj.has_other_pages %}
-            <div class="card-footer bg-white d-flex justify-content-between align-items-center">
-                <span class="small text-muted">Page {{ pending_page_obj.number }} of {{ pending_page_obj.paginator.num_pages }}</span>
-                <ul class="pagination pagination-sm mb-0">
-                    {% if pending_page_obj.has_previous %}
-                    <li class="page-item"><a class="page-link" href="?pending_page={{ pending_page_obj.previous_page_number }}">Previous</a></li>
-                    {% endif %}
-                    {% if pending_page_obj.has_next %}
-                    <li class="page-item"><a class="page-link" href="?pending_page={{ pending_page_obj.next_page_number }}">Next</a></li>
-                    {% endif %}
-                </ul>
-            </div>
+            <div class="card-footer d-flex justify-content-between align-items-center"><span class="small text-muted">Page {{ pending_page_obj.number }} of {{ pending_page_obj.paginator.num_pages }}</span><div class="d-flex gap-2">{% if pending_page_obj.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?pending_page={{ pending_page_obj.previous_page_number }}">Previous</a>{% endif %}{% if pending_page_obj.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?pending_page={{ pending_page_obj.next_page_number }}">Next</a>{% endif %}</div></div>
             {% endif %}
         </div>
 
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white"><h5 class="mb-0">Recent Uploaded Documents</h5></div>
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div><div class="section-kicker">Latest activity</div><h5 class="mb-0 mt-1">Recent documents</h5></div>
+                <a href="{% url 'documents:list' %}" class="btn btn-sm btn-outline-primary">All documents</a>
+            </div>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Reference</th>
-                            <th>User</th>
-                            <th>Category</th>
-                            <th>Status</th>
-                            <th>Uploaded</th>
-                            <th></th>
-                        </tr>
-                    </thead>
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>Reference</th><th>User</th><th>Category</th><th>Status</th><th>Uploaded</th><th></th></tr></thead>
                     <tbody>
                         {% for doc in recent_page_obj %}
                         <tr>
-                            <td class="fw-semibold">{{ doc.document_code }}</td>
-                            <td>{{ doc.uploaded_by.username }}</td>
-                            <td>{{ doc.get_category_display }}</td>
+                            <td><span class="fw-semibold text-primary">{{ doc.document_code }}</span><div class="small text-muted">{{ doc.title|default:doc.original_filename|truncatechars:28 }}</div></td>
+                            <td>{{ doc.uploaded_by.username }}</td><td>{{ doc.get_category_display }}</td>
                             <td>
-                                {% if doc.status == 'VERIFIED' %}
-                                    <span class="badge bg-success">{{ doc.get_status_display }}</span>
-                                {% elif doc.status == 'REJECTED' or doc.status == 'OCR_FAILED' %}
-                                    <span class="badge bg-danger">{{ doc.get_status_display }}</span>
-                                {% else %}
-                                    <span class="badge bg-secondary">{{ doc.get_status_display }}</span>
-                                {% endif %}
+                                {% if doc.status == 'VERIFIED' %}<span class="badge text-bg-success">{{ doc.get_status_display }}</span>
+                                {% elif doc.status == 'REJECTED' or doc.status == 'OCR_FAILED' %}<span class="badge text-bg-danger">{{ doc.get_status_display }}</span>
+                                {% elif doc.status == 'PENDING_REVIEW' or doc.status == 'NEEDS_REVIEW' %}<span class="badge text-bg-warning">{{ doc.get_status_display }}</span>
+                                {% else %}<span class="badge text-bg-info">{{ doc.get_status_display }}</span>{% endif %}
                             </td>
-                            <td class="small text-muted">{{ doc.upload_date|date:"Y-m-d H:i" }}</td>
-                            <td class="text-end">
-                                <a href="{% url 'verification:review' doc.document_code %}" class="btn btn-sm btn-outline-primary">Open</a>
-                            </td>
+                            <td class="small text-muted text-nowrap">{{ doc.upload_date|date:"M d, Y" }}</td>
+                            <td class="text-end"><a href="{% url 'verification:review' doc.document_code %}" class="btn btn-sm btn-light">Open</a></td>
                         </tr>
-                        {% empty %}
-                        <tr><td colspan="6" class="text-center text-muted py-3">No documents uploaded yet.</td></tr>
-                        {% endfor %}
+                        {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No documents uploaded yet.</td></tr>{% endfor %}
                     </tbody>
                 </table>
             </div>
             {% if recent_page_obj.has_other_pages %}
-            <div class="card-footer bg-white d-flex justify-content-between align-items-center">
-                <span class="small text-muted">Page {{ recent_page_obj.number }} of {{ recent_page_obj.paginator.num_pages }}</span>
-                <ul class="pagination pagination-sm mb-0">
-                    {% if recent_page_obj.has_previous %}
-                    <li class="page-item"><a class="page-link" href="?recent_page={{ recent_page_obj.previous_page_number }}">Previous</a></li>
-                    {% endif %}
-                    {% if recent_page_obj.has_next %}
-                    <li class="page-item"><a class="page-link" href="?recent_page={{ recent_page_obj.next_page_number }}">Next</a></li>
-                    {% endif %}
-                </ul>
-            </div>
+            <div class="card-footer d-flex justify-content-between align-items-center"><span class="small text-muted">Page {{ recent_page_obj.number }} of {{ recent_page_obj.paginator.num_pages }}</span><div class="d-flex gap-2">{% if recent_page_obj.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?recent_page={{ recent_page_obj.previous_page_number }}">Previous</a>{% endif %}{% if recent_page_obj.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?recent_page={{ recent_page_obj.next_page_number }}">Next</a>{% endif %}</div></div>
             {% endif %}
         </div>
     </div>
 
-    <!-- Right Column: Recently Registered Users & Recent Administrative Activities -->
-    <div class="col-lg-4">
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 class="mb-0">Recently Registered Users</h6>
-                <a href="{% url 'dashboard:users' %}" class="btn btn-sm btn-outline-secondary">All Users</a>
-            </div>
+    <div class="col-xl-4">
+        <div class="card mb-3">
+            <div class="card-header"><div class="section-kicker">Distribution</div><h5 class="mb-0 mt-1">By document category</h5></div>
+            <div class="card-body"><div class="chart-frame chart-frame-sm"><canvas id="adminCategoryChart" aria-label="Documents by category"></canvas></div></div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center"><div><div class="section-kicker">Accounts</div><h5 class="mb-0 mt-1">New users</h5></div><a href="{% url 'dashboard:users' %}" class="btn btn-sm btn-light">Manage</a></div>
             <ul class="list-group list-group-flush">
                 {% for u in recent_users %}
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="fw-semibold small">{{ u.username }}</div>
-                        <div class="text-muted" style="font-size: 0.78rem;">{{ u.email|default:"-" }}</div>
-                    </div>
-                    <span class="badge bg-primary">{{ u.get_role_display }}</span>
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <div class="min-w-0"><div class="fw-semibold small">{{ u.username }}</div><div class="small text-muted text-truncate">{{ u.email|default:"No email" }}</div></div>
+                    <span class="badge text-bg-light">{{ u.get_role_display }}</span>
                 </li>
-                {% empty %}
-                <li class="list-group-item text-muted small py-3 text-center">No users found.</li>
-                {% endfor %}
+                {% empty %}<li class="list-group-item text-muted small text-center py-3">No users found.</li>{% endfor %}
             </ul>
         </div>
 
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 class="mb-0">Recent Administrative Activities</h6>
-                <a href="{% url 'verification:logs' %}" class="btn btn-sm btn-outline-secondary">All Logs</a>
-            </div>
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center"><div><div class="section-kicker">Audit trail</div><h5 class="mb-0 mt-1">Recent activity</h5></div><a href="{% url 'verification:logs' %}" class="btn btn-sm btn-light">View all</a></div>
             <ul class="list-group list-group-flush">
                 {% for log in recent_activities %}
                 <li class="list-group-item">
-                    <div class="d-flex justify-content-between">
-                        <span class="badge bg-dark">{{ log.action }}</span>
-                        <span class="small text-muted">{{ log.timestamp|date:"M d, H:i" }}</span>
-                    </div>
-                    <div class="small mt-1">{{ log.actor.username|default:"System" }} &rarr; {{ log.entity_id }}</div>
+                    <div class="d-flex justify-content-between gap-2"><span class="badge text-bg-light">{{ log.action|title }}</span><time class="small text-muted text-nowrap">{{ log.timestamp|date:"M d, H:i" }}</time></div>
+                    <div class="small text-muted mt-2">{{ log.actor.username|default:"System" }} &rarr; {{ log.entity_id }}</div>
                 </li>
-                {% empty %}
-                <li class="list-group-item text-muted small py-3 text-center">No activities recorded yet.</li>
-                {% endfor %}
+                {% empty %}<li class="list-group-item text-muted small text-center py-3">No activities recorded yet.</li>{% endfor %}
             </ul>
         </div>
     </div>
 </div>
+{{ status_chart|json_script:"admin-status-data" }}
+{{ uploads_chart|json_script:"admin-uploads-data" }}
+{{ category_chart|json_script:"admin-category-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Chart) return;
+    const status = JSON.parse(document.getElementById('admin-status-data').textContent);
+    const uploads = JSON.parse(document.getElementById('admin-uploads-data').textContent);
+    const categories = JSON.parse(document.getElementById('admin-category-data').textContent);
+    const palette = ['#4f81bd', '#8e6ccf', '#27a9a1', '#edaa4d', '#2da779', '#df6870', '#8895a7', '#b6c2d1', '#53708d'];
+
+    new Chart(document.getElementById('adminStatusChart'), {
+        type: 'doughnut',
+        data: { labels: status.labels, datasets: [{ data: status.data, backgroundColor: palette, borderWidth: 3, borderColor: '#fff', hoverOffset: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '74%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 12, font: { size: 10 } } } } }
+    });
+
+    new Chart(document.getElementById('adminUploadsChart'), {
+        type: 'line',
+        data: { labels: uploads.labels, datasets: [{ label: 'Uploads', data: uploads.data, borderColor: '#247c99', backgroundColor: 'rgba(36,124,153,.12)', fill: true, tension: .35, pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: '#247c99' }] },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, border: { display: false }, ticks: { color: '#78869a' } },
+                y: { beginAtZero: true, ticks: { precision: 0, stepSize: 1, color: '#78869a' }, grid: { color: '#edf1f6' }, border: { display: false } }
+            }
+        }
+    });
+
+    new Chart(document.getElementById('adminCategoryChart'), {
+        type: 'doughnut',
+        data: { labels: categories.labels, datasets: [{ data: categories.data, backgroundColor: ['#247c99', '#55a79b', '#e7aa4e', '#7185a3'], borderWidth: 3, borderColor: '#fff', hoverOffset: 5 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 13, font: { size: 10 } } } } }
+    });
+});
+</script>
 {% endblock %}

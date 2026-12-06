@@ -1,7 +1,12 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Count
+from django.db.models.functions import TruncDate
 from django.shortcuts import redirect, render
+from django.utils import timezone
 
 from accounts.decorators import verifier_required
 from documents.models import LandDocument
@@ -24,6 +29,39 @@ NON_OCR_COMPLETED_STATUSES = [
     LandDocument.Status.PROCESSING,
     LandDocument.Status.OCR_FAILED,
 ]
+
+
+def _status_chart_data(documents):
+    status_counts = {
+        row['status']: row['total']
+        for row in documents.values('status').annotate(total=Count('id'))
+    }
+    return {
+        'labels': [label for _, label in LandDocument.Status.choices],
+        'data': [
+            status_counts.get(status, 0)
+            for status, _ in LandDocument.Status.choices
+        ],
+    }
+
+
+def _daily_upload_chart_data(documents):
+    today = timezone.localdate()
+    first_day = today - timedelta(days=6)
+    daily_counts = {
+        row['day']: row['total']
+        for row in documents.filter(
+            upload_date__date__range=(first_day, today)
+        )
+        .annotate(day=TruncDate('upload_date'))
+        .values('day')
+        .annotate(total=Count('id'))
+    }
+    days = [first_day + timedelta(days=offset) for offset in range(7)]
+    return {
+        'labels': [day.strftime('%a') for day in days],
+        'data': [daily_counts.get(day, 0) for day in days],
+    }
 
 
 @login_required
@@ -77,6 +115,8 @@ def user_dashboard_view(request):
         {
             'stats': stats,
             'status_overview': status_overview,
+            'status_chart': _status_chart_data(user_docs),
+            'uploads_chart': _daily_upload_chart_data(user_docs),
             'page_obj': page_obj,
             'recent_activity': recent_activity,
         },
@@ -106,6 +146,19 @@ def admin_dashboard_view(request):
         .distinct()
         .count(),
     }
+    status_chart = _status_chart_data(all_docs)
+    uploads_chart = _daily_upload_chart_data(all_docs)
+    category_counts = {
+        row['category']: row['total']
+        for row in all_docs.values('category').annotate(total=Count('id'))
+    }
+    category_chart = {
+        'labels': [label for _, label in LandDocument.Category.choices],
+        'data': [
+            category_counts.get(category, 0)
+            for category, _ in LandDocument.Category.choices
+        ],
+    }
 
     recent_paginator = Paginator(all_docs, 5)
     recent_page_obj = recent_paginator.get_page(request.GET.get('recent_page'))
@@ -122,6 +175,9 @@ def admin_dashboard_view(request):
         'dashboard/admin_dashboard.html',
         {
             'stats': stats,
+            'status_chart': status_chart,
+            'uploads_chart': uploads_chart,
+            'category_chart': category_chart,
             'recent_page_obj': recent_page_obj,
             'pending_page_obj': pending_page_obj,
             'recent_users': recent_users,

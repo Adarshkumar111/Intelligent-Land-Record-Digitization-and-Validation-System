@@ -75,6 +75,7 @@ class LandDocument(models.Model):
     )
     upload_date = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    ocr_processed_at = models.DateTimeField(blank=True, null=True)
     status = models.CharField(
         max_length=30,
         choices=Status.choices,
@@ -133,10 +134,18 @@ class ExtractedRecord(models.Model):
     district = models.CharField(max_length=150, blank=True)
     state = models.CharField(max_length=150, blank=True)
     area = models.CharField(max_length=50, blank=True)
-    area_unit = models.CharField(max_length=50, blank=True, default='Hectare')
+    area_unit = models.CharField(max_length=50, blank=True, default='')
     record_date = models.CharField(max_length=50, blank=True)
     mobile_number = models.CharField(max_length=20, blank=True)
     raw_ocr_text = models.TextField(blank=True)
+    fields_requiring_review = models.JSONField(default=list, blank=True)
+    last_edited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name='edited_extracted_records',
+        blank=True,
+        null=True,
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

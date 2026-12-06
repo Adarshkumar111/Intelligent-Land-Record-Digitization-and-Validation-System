@@ -7,10 +7,15 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from documents.forms import ExtractedRecordForm, LandDocumentUploadForm
 from documents.models import ExtractedRecord, LandDocument
-from ocr_engine.services import run_ocr_on_document
+from ocr_engine.services import (
+    get_fields_requiring_manual_review,
+    parse_land_record_fields,
+    run_ocr_on_document,
+)
 from validation.services import run_validation_for_record
 from verification.services import log_activity
 
@@ -37,28 +42,41 @@ def _process_ocr_and_validation(document: LandDocument, actor):
     """Run OCR extraction and rule-based validation for a LandDocument."""
     document.status = LandDocument.Status.PROCESSING
     document.ocr_error_message = ''
-    document.save(update_fields=['status', 'ocr_error_message'])
+    document.ocr_processed_at = None
+    document.save(update_fields=['status', 'ocr_error_message', 'ocr_processed_at'])
 
     record, _ = ExtractedRecord.objects.get_or_create(document=document)
     ocr_result = run_ocr_on_document(document.original_file.path, language=document.ocr_language)
+    record.raw_ocr_text = ocr_result.raw_text
+    record.save(update_fields=['raw_ocr_text', 'updated_at'])
 
     if ocr_result.success:
-        record.raw_ocr_text = ocr_result.raw_text
-        for field_name, value in ocr_result.parsed_fields.items():
+        extracted_fields = parse_land_record_fields(
+            record.raw_ocr_text,
+            document_category=document.category,
+        )
+        record.fields_requiring_review = get_fields_requiring_manual_review(
+            extracted_fields
+        )
+        for field_name, value in extracted_fields.items():
             if value and hasattr(record, field_name):
                 setattr(record, field_name, value)
         record.save()
 
         document.status = LandDocument.Status.EXTRACTED
-        document.save(update_fields=['status'])
-
+        document.ocr_error_message = ''
+        document.ocr_processed_at = timezone.now()
+        document.save(update_fields=['status', 'ocr_error_message', 'ocr_processed_at'])
         run_validation_for_record(record)
-        document.status = LandDocument.Status.PENDING_REVIEW
-        document.save(update_fields=['status'])
     else:
+        record.fields_requiring_review = get_fields_requiring_manual_review(
+            {}
+        )
+        record.save(update_fields=['fields_requiring_review', 'updated_at'])
         document.status = LandDocument.Status.OCR_FAILED
         document.ocr_error_message = ocr_result.error_message
-        document.save(update_fields=['status', 'ocr_error_message'])
+        document.ocr_processed_at = timezone.now()
+        document.save(update_fields=['status', 'ocr_error_message', 'ocr_processed_at'])
         run_validation_for_record(record)
 
     log_activity(
@@ -79,7 +97,7 @@ def dashboard_view(request):
 
 @login_required
 def document_upload_view(request):
-    """Upload a new land-record document and trigger OCR + validation."""
+    """Upload a document and immediately extract its text and structured fields."""
     if request.method == 'POST':
         form = LandDocumentUploadForm(request.POST, request.FILES)
         if form.is_valid():
@@ -103,16 +121,15 @@ def document_upload_view(request):
             )
 
             _process_ocr_and_validation(doc, request.user)
-
             if doc.status == LandDocument.Status.OCR_FAILED:
                 messages.warning(
                     request,
-                    f'Document {doc.document_code} uploaded, but OCR did not extract text: {doc.ocr_error_message}',
+                    f'Document uploaded, but OCR failed: {doc.ocr_error_message}',
                 )
             else:
                 messages.success(
                     request,
-                    f'Document {doc.document_code} uploaded, OCR extracted, and validation completed.',
+                    f'Document {doc.document_code} uploaded and processed.',
                 )
             return redirect('documents:detail', document_code=doc.document_code)
     else:
@@ -182,7 +199,7 @@ def document_detail_view(request, document_code):
         if document.status == LandDocument.Status.VERIFIED and not request.user.is_verifier:
             return render(request, 'accounts/access_denied.html', status=403)
 
-        form = ExtractedRecordForm(request.POST, instance=record)
+        form = ExtractedRecordForm(request.POST, instance=record, editor=request.user)
         if form.is_valid():
             record = form.save()
             run_validation_for_record(record)
@@ -269,15 +286,36 @@ def document_delete_view(request, document_code):
 
 @login_required
 def retry_ocr_view(request, document_code):
-    """Retry OCR extraction on an existing document (POST only)."""
+    """Process or retry OCR; only a verifier may reprocess a verified document."""
     document = _get_accessible_document(request.user, document_code)
     if document is None:
         return render(request, 'accounts/access_denied.html', status=403)
 
     if request.method == 'POST':
+        reprocessing_verified = (
+            document.status == LandDocument.Status.VERIFIED
+            and request.user.is_verifier
+        )
+        if (
+            document.status == LandDocument.Status.VERIFIED
+            and not request.user.is_verifier
+        ):
+            return render(request, 'accounts/access_denied.html', status=403)
+        if not reprocessing_verified and document.status not in (
+            LandDocument.Status.UPLOADED,
+            LandDocument.Status.OCR_FAILED,
+        ):
+            messages.info(request, 'OCR can only be processed for uploaded or failed documents.')
+            return redirect('documents:detail', document_code=document.document_code)
+
         _process_ocr_and_validation(document, request.user)
+        if reprocessing_verified:
+            messages.warning(
+                request,
+                'Reprocessing removed the current Verified status. Previous verification history was retained.',
+            )
         if document.status == LandDocument.Status.OCR_FAILED:
-            messages.warning(request, f'OCR retry failed: {document.ocr_error_message}')
+            messages.warning(request, f'OCR failed: {document.ocr_error_message}')
         else:
-            messages.success(request, 'OCR extraction and validation completed.')
+            messages.success(request, 'OCR extraction completed.')
     return redirect('documents:detail', document_code=document.document_code)

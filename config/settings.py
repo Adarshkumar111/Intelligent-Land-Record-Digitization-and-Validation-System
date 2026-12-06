@@ -149,6 +149,9 @@ LOGOUT_REDIRECT_URL = 'accounts:login'
 # OCR & Document Upload Settings
 TESSERACT_CMD = os.getenv('TESSERACT_CMD', '').strip()
 TESSERACT_DEFAULT_LANG = os.getenv('TESSERACT_DEFAULT_LANG', 'eng').strip()
+MAX_OCR_PDF_PAGES = int(os.getenv('MAX_OCR_PDF_PAGES', '50'))
+OCR_MAX_IMAGE_DIMENSION = int(os.getenv('OCR_MAX_IMAGE_DIMENSION', '3000'))
+LAND_RECORD_FIELD_PATTERNS = {}
 MAX_UPLOAD_SIZE_MB = int(os.getenv('MAX_UPLOAD_SIZE_MB', '10'))
 MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024
 ALLOWED_DOCUMENT_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png']

@@ -112,16 +112,18 @@ land-record databases.
 
 ### 3.3 OCR Processing
 
--   Extract text from supported scanned images.
+-   Start processing automatically after a document upload.
+-   Read embedded text from searchable PDFs; use Tesseract on image files and PDF pages without a text layer.
 -   Use Tesseract OCR through Python integration.
--   Use installed Indic language data for selected Indian languages.
+-   Offer English and Hindi when Hindi language data is installed.
 -   Display raw OCR output for manual inspection.
 -   Retain OCR output against its source document.
 -   Allow retry where OCR processing fails.
 
 ### 3.4 Structured Data Review
 
-The application may organize extracted information into fields such as:
+The application maps recognized labels to fields using deterministic
+Python regular expressions, aligned-column parsing, and adjacent-line matching:
 
 -   Owner Name
 -   Khasra Number
@@ -134,8 +136,21 @@ The application may organize extracted information into fields such as:
 -   Record Date
 
 OCR may not identify every field correctly because land records can have
-different layouts. Uncertain or missing values should be left for manual
-review rather than guessed.
+different layouts. Uncertain or missing values remain blank and are
+flagged for manual review rather than guessed. The area unit is populated
+only when it appears in the OCR text; no default unit is assumed.
+Multiple parcel Khasra numbers found in a tabular record are retained as a
+comma-separated list, and a stated total area is preferred over individual
+parcel areas for the single Land Area field.
+Manual corrections record the last editing user and modification time.
+
+The default label patterns cover sample English and Hindi labels. For other
+sample documents, set `LAND_RECORD_FIELD_PATTERNS` and, when needed,
+`LAND_RECORD_FIELD_LABELS` in
+`config/settings.py`. It accepts global field-name-to-regex overrides and
+optional `JAMABANDI`, `KHASRA`, `KHATAUNI`, or `OTHER` mappings for
+category-specific templates. Field-value patterns must capture the value
+in their first group.
 
 ### 3.5 Rule-Based Validation
 
@@ -322,9 +337,7 @@ the application.
 ### OCR Languages
 
 -   English (`eng`)
--   Hindi (`hin`) when the Hindi Tesseract language data is installed.
--   Other Indic languages only when their corresponding Tesseract
-    language data is installed and tested.
+-   Hindi (`hin`) only when the Hindi Tesseract language data is installed.
 
 OCR language availability depends on the Tesseract installation.
 Installing `pytesseract` alone does not install the Tesseract OCR engine
@@ -547,7 +560,7 @@ If the project does not yet contain a `requirements.txt`, install the
 selected dependencies and generate one:
 
 ``` bash
-pip install django pytesseract pillow
+pip install django pytesseract pillow pymupdf
 pip freeze > requirements.txt
 ```
 
@@ -574,7 +587,9 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 
 # Set this only if Tesseract is not available through PATH.
-TESSERACT_CMD=
+TESSERACT_CMD=C:\Path\To\Tesseract-OCR\tesseract.exe
+MAX_OCR_PDF_PAGES=50
+OCR_MAX_IMAGE_DIMENSION=3000
 ```
 
 Do not commit the real `.env` file, passwords, secret keys, or private
@@ -633,16 +648,15 @@ tesseract --list-langs
 ```
 
 If Tesseract is not available through `PATH`, configure its executable
-path in the application settings or through an environment variable.
+path with the `TESSERACT_CMD` environment variable. The upload form
+offers Hindi only when Tesseract reports the `hin` language data as
+installed. OCR processing reports a clear setup error if Tesseract or
+the selected language data is unavailable.
 
-Example Python configuration:
+Example Windows environment configuration:
 
-``` python
-import pytesseract
-
-pytesseract.pytesseract.tesseract_cmd = (
-    r"C:\Path\To\Tesseract-OCR\tesseract.exe"
-)
+``` env
+TESSERACT_CMD=C:\Path\To\Tesseract-OCR\tesseract.exe
 ```
 
 ### Ubuntu / Debian Linux
@@ -663,6 +677,12 @@ tesseract --list-langs
 ```
 
 ### Example OCR Usage
+
+After uploading a document, open its detail page and select **Process
+OCR**. The OCR service preprocesses images with Pillow and processes PDF
+pages in order, up to `MAX_OCR_PDF_PAGES` (50 by default). PDF pages are
+rendered in memory; no page-image temporary files are created. Failed
+attempts can be retried from the document page.
 
 ``` python
 from PIL import Image
@@ -766,6 +786,9 @@ Additional states may include:
 
 The application should enforce valid status transitions and record who
 made an administrative decision and when.
+An authorized verifier may explicitly reprocess a previously verified
+document; this clears its current Verified status while retaining the
+historical verification entry for audit purposes.
 
 ## 15. Reports and Exports
 

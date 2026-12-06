@@ -43,6 +43,14 @@ class ValidationRulesTest(TestCase):
         self.assertEqual(summary['invalid'], 0)
         self.assertEqual(summary['possible_duplicate'], 0)
 
+    def test_comma_separated_khasra_parcels_are_valid(self):
+        record = self._create_record(khasra_number='145//12/2, 145//13/1')
+
+        run_validation_for_record(record)
+
+        result = record.validation_results.get(field_name='khasra_number')
+        self.assertEqual(result.result_status, ValidationResult.ResultStatus.VALID)
+
     def test_blank_required_field_marked_missing(self):
         """TC-07: Submit a record with a blank required field -> Missing."""
         record = self._create_record(owner_name='')

@@ -80,10 +80,14 @@
                     <td class="text-end text-nowrap">
                         <a href="{% url 'documents:detail' doc.document_code %}" class="btn btn-sm btn-outline-primary">View</a>
                         <a href="{% url 'documents:file' doc.document_code %}" target="_blank" class="btn btn-sm btn-outline-secondary">Preview</a>
-                        {% if doc.status != 'VERIFIED' %}
+                        {% if doc.status == 'UPLOADED' or doc.status == 'OCR_FAILED' %}
                         <form method="post" action="{% url 'documents:retry_ocr' doc.document_code %}" class="d-inline">
                             {% csrf_token %}
+                            {% if doc.status == 'OCR_FAILED' %}
+                            <button type="submit" class="btn btn-sm btn-outline-info">Retry OCR</button>
+                            {% else %}
                             <button type="submit" class="btn btn-sm btn-outline-info">Process OCR</button>
+                            {% endif %}
                         </form>
                         {% endif %}
                         {% if user.is_verifier or doc.status != 'VERIFIED' %}

@@ -59,7 +59,13 @@
                     <td>{{ doc.extracted_record.khasra_number|default:"-" }} / {{ doc.extracted_record.village|default:"-" }}</td>
                     <td><span class="badge bg-secondary">{{ doc.get_status_display }}</span></td>
                     <td class="text-end">
-                        <a href="{% url 'reports:document_pdf' doc.document_code %}" class="btn btn-sm btn-outline-dark">PDF Report</a>
+                        {% if doc.status == 'UPLOADED' or doc.status == 'OCR_FAILED' %}
+                            <a href="{% url 'documents:detail' doc.document_code %}" class="btn btn-sm btn-outline-info">Process OCR</a>
+                        {% elif doc.extracted_record.raw_ocr_text or doc.extracted_record.owner_name or doc.extracted_record.khasra_number or doc.extracted_record.khata_number or doc.extracted_record.village or doc.extracted_record.district or doc.extracted_record.state or doc.extracted_record.area or doc.extracted_record.area_unit or doc.extracted_record.record_date or doc.extracted_record.mobile_number %}
+                            <a href="{% url 'reports:document_pdf' doc.document_code %}" class="btn btn-sm btn-outline-dark">PDF Report</a>
+                        {% else %}
+                            <span class="text-muted small">No OCR data</span>
+                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}

@@ -66,7 +66,11 @@ def admin_review_view(request, document_code):
 
     if request.method == 'POST':
         action = request.POST.get('action', 'save_fields')
-        record_form = ExtractedRecordForm(request.POST, instance=record)
+        record_form = ExtractedRecordForm(
+            request.POST,
+            instance=record,
+            editor=request.user,
+        )
         decision_form = VerificationDecisionForm(request.POST)
 
         if action == 'save_fields' and record_form.is_valid():

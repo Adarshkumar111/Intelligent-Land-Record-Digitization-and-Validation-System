@@ -33,10 +33,21 @@
         <div class="card shadow-sm border-0 mb-3">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <h6 class="mb-0">Original Document</h6>
+                {% if document.status == 'VERIFIED' and user.is_verifier %}
+                <form method="post" action="{% url 'documents:retry_ocr' document.document_code %}" onsubmit="return confirm('Reprocessing will clear the current Verified status while retaining its review history. Continue?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-warning">Reprocess OCR</button>
+                </form>
+                {% elif document.status == 'UPLOADED' or document.status == 'OCR_FAILED' %}
                 <form method="post" action="{% url 'documents:retry_ocr' document.document_code %}">
                     {% csrf_token %}
+                    {% if document.status == 'OCR_FAILED' %}
                     <button type="submit" class="btn btn-sm btn-outline-secondary">Retry OCR</button>
+                    {% else %}
+                    <button type="submit" class="btn btn-sm btn-primary">Process OCR</button>
+                    {% endif %}
                 </form>
+                {% endif %}
             </div>
             <div class="card-body">
                 <div class="doc-preview-box">
@@ -51,7 +62,16 @@
         </div>
 
         <div class="card shadow-sm border-0">
-            <div class="card-header bg-white"><h6 class="mb-0">Raw OCR Output</h6></div>
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between gap-2">
+                <h6 class="mb-0">Raw OCR Output</h6>
+                <div class="small text-muted">
+                    <span>Language: {{ document.get_ocr_language_display }}</span>
+                    <span class="mx-1">&middot;</span>
+                    <span>Processed: {{ document.ocr_processed_at|date:"Y-m-d H:i"|default:"Not processed" }}</span>
+                    <span class="mx-1">&middot;</span>
+                    <span>Status: {{ document.get_status_display }}</span>
+                </div>
+            </div>
             <div class="card-body">
                 <div class="raw-ocr-box">{{ record.raw_ocr_text|default:"No OCR text extracted yet." }}</div>
             </div>
@@ -62,12 +82,25 @@
         <div class="card shadow-sm border-0 mb-4">
             <div class="card-header bg-white"><h6 class="mb-0">Structured Land-Record Fields</h6></div>
             <div class="card-body">
+                {% if record.fields_requiring_review %}
+                <div class="alert alert-warning small">
+                    These fields need manual review:
+                    {% for field_name in record.fields_requiring_review %}
+                    <span class="badge bg-warning text-dark">{{ field_name|title }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
                 <form method="post">
                     {% csrf_token %}
                     <div class="row g-3">
                         {% for field in form %}
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            <label class="form-label small fw-semibold" for="{{ field.id_for_label }}">
+                                {{ field.label }}
+                                {% if field.name in record.fields_requiring_review %}
+                                <span class="badge bg-warning text-dark">Manual review</span>
+                                {% endif %}
+                            </label>
                             {{ field }}
                             {% if field.errors %}
                                 <div class="text-danger small">{{ field.errors|striptags }}</div>
@@ -79,6 +112,10 @@
                         <button type="submit" class="btn btn-primary">Save &amp; Re-Validate</button>
                     </div>
                 </form>
+                <div class="small text-muted mt-3">
+                    Last modified {{ record.updated_at|date:"Y-m-d H:i" }}
+                    {% if record.last_edited_by %}by {{ record.last_edited_by.username }}{% else %}(not manually edited){% endif %}
+                </div>
             </div>
         </div>
 

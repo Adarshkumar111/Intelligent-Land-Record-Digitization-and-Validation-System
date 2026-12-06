@@ -7,7 +7,7 @@ from validation.models import ValidationResult
 
 Status = ValidationResult.ResultStatus
 
-IDENTIFIER_RE = re.compile(r'^[A-Za-z0-9/\-]+$')
+IDENTIFIER_RE = re.compile(r'^[A-Za-z0-9/\-]+(?:\s*,\s*[A-Za-z0-9/\-]+)*$')
 DATE_FORMATS = ('%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%Y/%m/%d')
 
 
@@ -26,7 +26,8 @@ def validate_identifier(value: str, label: str, rule_code: str) -> Tuple[str, st
         return (
             rule_code,
             Status.INVALID,
-            f'{label} "{cleaned}" must contain only letters, digits, "/" or "-".',
+            f'{label} "{cleaned}" must contain letters, digits, "/" or "-", '
+            'with comma-separated values allowed.',
         )
     return rule_code, Status.VALID, f'{label} format is valid.'
 

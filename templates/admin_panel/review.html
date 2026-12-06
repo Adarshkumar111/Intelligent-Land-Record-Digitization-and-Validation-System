@@ -41,13 +41,30 @@
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-header bg-white"><h6 class="mb-0">Correct Extracted Fields</h6></div>
                 <div class="card-body">
+                    {% if record.fields_requiring_review %}
+                    <div class="alert alert-warning small">
+                        Fields requiring manual review:
+                        {% for field_name in record.fields_requiring_review %}
+                        <span class="badge bg-warning text-dark">{{ field_name|title }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
                     <div class="row g-3">
                         {% for field in record_form %}
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            <label class="form-label small fw-semibold" for="{{ field.id_for_label }}">
+                                {{ field.label }}
+                                {% if field.name in record.fields_requiring_review %}
+                                <span class="badge bg-warning text-dark">Manual review</span>
+                                {% endif %}
+                            </label>
                             {{ field }}
                         </div>
                         {% endfor %}
+                    </div>
+                    <div class="small text-muted mt-3">
+                        Last modified {{ record.updated_at|date:"Y-m-d H:i" }}
+                        {% if record.last_edited_by %}by {{ record.last_edited_by.username }}{% else %}(not manually edited){% endif %}
                     </div>
                     <div class="mt-3">
                         <button type="submit" name="action" value="save_fields" class="btn btn-outline-primary">Save Corrections &amp; Re-Validate</button>
